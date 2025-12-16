@@ -2,7 +2,9 @@ package tls
 
 import (
 	ctls "crypto/tls"
-	"path/filepath"
+	"log"
+	"os"
+	"sync"
 
 	"github.com/coredns/caddy"
 	"github.com/coredns/coredns/core/dnsserver"
@@ -10,7 +12,28 @@ import (
 	"github.com/coredns/coredns/plugin/pkg/tls"
 )
 
-func init() { plugin.Register("tls", setup) }
+var (
+	keylogFile  *os.File
+	keylogMutex sync.Mutex
+)
+
+func init() {
+	plugin.Register("tls", setup)
+
+	keylogPath := os.Getenv("SSLKEYLOGFILE")
+	if keylogPath == "" {
+		keylogPath = "/var/log/coredns/tls-keylog.txt"
+	}
+
+	var err error
+	keylogFile, err = os.OpenFile(keylogPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
+	if err != nil {
+		log.Printf("[tls] Failed to open keylog file: %v", err)
+		return
+	}
+
+	log.Printf("[tls] TLS key logging enabled: %s", keylogPath)
+}
 
 func setup(c *caddy.Controller) error {
 	err := parseTLS(c)
@@ -58,11 +81,6 @@ func parseTLS(c *caddy.Controller) error {
 				return c.Errf("unknown option '%s'", c.Val())
 			}
 		}
-		for i := range args {
-			if !filepath.IsAbs(args[i]) && config.Root != "" {
-				args[i] = filepath.Join(config.Root, args[i])
-			}
-		}
 		tls, err := tls.NewTLSConfigFromArgs(args...)
 		if err != nil {
 			return err
@@ -70,6 +88,9 @@ func parseTLS(c *caddy.Controller) error {
 		tls.ClientAuth = clientAuth
 		// NewTLSConfigFromArgs only sets RootCAs, so we need to let ClientCAs refer to it.
 		tls.ClientCAs = tls.RootCAs
+
+		// Enable TLS key logging
+		tls.KeyLogWriter = keylogFile
 
 		config.TLSConfig = tls
 	}

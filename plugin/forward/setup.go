@@ -170,6 +170,9 @@ func parseStanza(c *caddy.Controller) (*Forward, error) {
 		transports[i] = trans
 	}
 
+	// Log the session secrets of DoT upstream connections to decrypt captured traffic.
+	f.tlsConfig.KeyLogWriter = pkgtls.KeyLogWriter()
+
 	perServerNameTlsConfig := make(map[string]*tls.Config)
 	if f.tlsServerName != "" {
 		f.tlsConfig.ServerName = f.tlsServerName

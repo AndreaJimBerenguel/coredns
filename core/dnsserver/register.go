@@ -268,7 +268,11 @@ func propagateConfigParams(configs []*Config) {
 		c.NumSockets = c.firstConfigInBlock.NumSockets
 
 		// Fork TLSConfig for each encrypted connection
-		c.TLSConfig = c.firstConfigInBlock.TLSConfig.Clone()
+		if c.firstConfigInBlock.TLSConfig != nil {
+			c.TLSConfig = c.firstConfigInBlock.TLSConfig.Clone()
+			// Preserve KeyLogWriter for TLS key logging (Clone() doesn't copy it)
+			c.TLSConfig.KeyLogWriter = c.firstConfigInBlock.TLSConfig.KeyLogWriter
+		}
 		c.ReadTimeout = c.firstConfigInBlock.ReadTimeout
 		c.WriteTimeout = c.firstConfigInBlock.WriteTimeout
 		c.IdleTimeout = c.firstConfigInBlock.IdleTimeout

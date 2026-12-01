@@ -58,6 +58,7 @@ var Directives = []string{
 	"etcd",
 	"loop",
 	"forward",
+	"doh3",
 	"grpc",
 	"erratic",
 	"whoami",

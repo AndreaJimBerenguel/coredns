@@ -2,9 +2,6 @@ package tls
 
 import (
 	ctls "crypto/tls"
-	"log"
-	"os"
-	"sync"
 
 	"github.com/coredns/caddy"
 	"github.com/coredns/coredns/core/dnsserver"
@@ -12,27 +9,9 @@ import (
 	"github.com/coredns/coredns/plugin/pkg/tls"
 )
 
-var (
-	keylogFile  *os.File
-	keylogMutex sync.Mutex
-)
-
 func init() {
 	plugin.Register("tls", setup)
-
-	keylogPath := os.Getenv("SSLKEYLOGFILE")
-	if keylogPath == "" {
-		keylogPath = "/var/log/coredns/tls-keylog.txt"
-	}
-
-	var err error
-	keylogFile, err = os.OpenFile(keylogPath, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0600)
-	if err != nil {
-		log.Printf("[tls] Failed to open keylog file: %v", err)
-		return
-	}
-
-	log.Printf("[tls] TLS key logging enabled: %s", keylogPath)
+	tls.KeyLogWriter()
 }
 
 func setup(c *caddy.Controller) error {
@@ -49,6 +28,7 @@ func parseTLS(c *caddy.Controller) error {
 	if config.TLSConfig != nil {
 		return plugin.Error("tls", c.Errf("TLS already configured for this server instance"))
 	}
+	keyLog := tls.KeyLogWriter()
 
 	for c.Next() {
 		args := c.RemainingArgs()
@@ -90,7 +70,7 @@ func parseTLS(c *caddy.Controller) error {
 		tls.ClientCAs = tls.RootCAs
 
 		// Enable TLS key logging
-		tls.KeyLogWriter = keylogFile
+		tls.KeyLogWriter = keyLog
 
 		config.TLSConfig = tls
 	}
